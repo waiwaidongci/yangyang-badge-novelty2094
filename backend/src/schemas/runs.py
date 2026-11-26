@@ -18,3 +18,17 @@ class RunInfo(BaseModel):
     status: RunStatus
     settings: dict
     decision: str | None
+    version: int = 1
+    root_id: int | None = None
+    parent_id: int | None = None
+    stale: bool = False
+    basis_complete: bool = True
+    scoped_variants: list[str] | None = None
+
+
+class RecomputeCreate(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    variants: list[str] | None = Field(default=None, max_length=100)
+    all_variants: bool = False
+    label: str | None = Field(default=None, min_length=2, max_length=140)
+    settings: dict[str, float] | None = Field(default=None, max_length=20)

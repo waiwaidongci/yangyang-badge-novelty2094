@@ -1,7 +1,8 @@
 from fastapi.responses import Response
 
+from src.controllers.dependencies import Actor, Admin, Db, Writer
 from src.services.reviews import review_info
-from src.services.runs import export_table, get_run, run_info
+from src.services.runs import export_table, get_run, run_info, signed_csv
 from src.utils.csv_files import write_rows
 
 
@@ -12,6 +13,12 @@ def report_detail(session, run_id, actor):
 
 
 def report_csv(session, run_id, key, actor):
+    signed = signed_csv(session, run_id, key, actor)
+    if signed is not None:
+        filename, content = signed
+        return Response(content=content, media_type='text/csv',
+                        headers={'Content-Disposition': f'attachment; filename="{filename}"'})
+
     table = export_table(session, run_id, key, actor)
     return Response(write_rows(table['columns'], table['rows']), media_type='text/csv',
                     headers={'Content-Disposition': f'attachment; filename="run-{run_id}-{table["key"]}.csv"'})

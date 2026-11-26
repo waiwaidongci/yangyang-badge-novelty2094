@@ -24,10 +24,16 @@ def get_dataset(session, dataset_id):
     return dataset
 
 
+def rows_checksum(rows):
+    encoded = json.dumps(rows, ensure_ascii=False, sort_keys=True, allow_nan=False).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def add_dataset(session, name, rows, owner):
     normalized = normalize_rows(rows)
-    encoded = json.dumps(normalized, ensure_ascii=False, sort_keys=True, allow_nan=False).encode()
-    dataset = Dataset(name=name, rows=normalized, checksum=hashlib.sha256(encoded).hexdigest(), created_by=owner)
+    checksum = rows_checksum(normalized)
+    dataset = Dataset(name=name, rows=normalized, checksum=checksum,
+                      revision=1, created_by=owner)
     session.add(dataset)
     session.flush()
     return dataset

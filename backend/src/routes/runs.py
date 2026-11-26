@@ -29,6 +29,15 @@ def review(run_id: int, payload: ReviewCreate, session: Db, actor: Admin):
     return reviews.submit(session, run_id, payload, actor)
 
 
+@router.post('/{run_id}/recompute', response_model=RunInfo, status_code=202)
+@router.post('/{run_id}/reanalyze', response_model=RunInfo, status_code=202)
+@router.post('/{run_id}/recalculate', response_model=RunInfo, status_code=202)
+@router.post('/{run_id}/refresh', response_model=RunInfo, status_code=202)
+@router.post('/{run_id}/versions', response_model=RunInfo, status_code=202)
+def recompute(run_id: int, session: Db, actor: Writer, payload: dict | None = None):
+    return runs.recompute_run(session, run_id, payload or {}, actor)
+
+
 @router.get('/{run_id}/export/{key}')
 def export(run_id: int, key: str, session: Db, actor: Actor):
     return report_csv(session, run_id, key, actor)

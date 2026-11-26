@@ -5,21 +5,32 @@ from src.constants.workflow import RunStatus
 from src.models.review import Review
 from src.models.run import Run
 from src.services.audit import record
+from src.services.runs import assert_releasable
+from src.utils.csv_files import write_rows
 from src.utils.time import utc_stamp
 
 
 def review_info(review):
-    return {'run_id': review.run_id, 'decision': review.decision, 'note': review.note, 'created_at': review.created_at}
+    return {'run_id': review.run_id, 'decision': review.decision, 'note': review.note,
+            'created_at': review.created_at, 'version': getattr(review, 'version', 1)}
 
 
 def submit(session, run_id, payload, actor):
     run = session.scalar(select(Run).where(Run.id == run_id).with_for_update())
     if not run:
         raise LookupError('找不到运行')
-    if run.status != RunStatus.COMPLETED or session.get(Review, run_id):
-        raise HTTPException(409, '仅可复核一次，且计算必须成功完成')
+    if session.get(Review, run_id):
+        raise HTTPException(409, '仅可复核一次；更正后请使用新版交接单')
+    assert_releasable(session, run)
+
+    artifacts = {}
+    for table in (run.result or {}).get('tables', []):
+        # Freeze exact bytes. Future recomputation updates run.result but not this review.
+        artifacts[table['key']] = write_rows(table['columns'], table['rows'])
+
     review = Review(run_id=run_id, reviewer_id=actor.id, decision=payload.decision,
-                    note=payload.note, created_at=utc_stamp())
+                    note=payload.note, created_at=utc_stamp(),
+                    version=int(run.version or 1), snapshot=run.result, artifacts=artifacts)
     session.add(review)
     record(session, 'review.' + payload.decision, run_id, actor.id)
     session.commit()

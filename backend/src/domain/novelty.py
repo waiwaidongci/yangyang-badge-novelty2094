@@ -42,17 +42,24 @@ def by_series(rows):
     return dict(groups)
 
 
-def fit_models(rows, nu):
+def fit_variant(variant, samples, nu):
+    """Fit one variant boundary, returning ``None`` when evidence is too thin."""
+    points = matrix(samples)
+    if len(np.unique(points, axis=0)) < MIN_DISTINCT_REFERENCE:
+        return None
+    scaler = StandardScaler().fit(points)
+    scaled = scaler.transform(points)
+    estimator = OneClassSVM(gamma='scale', nu=nu).fit(scaled)
+    donors = NearestNeighbors(n_neighbors=min(3, len(samples)), algorithm='brute').fit(scaled)
+    return Boundary([row['part_id'] for row in samples], scaler, estimator, donors)
+
+
+def fit_models(rows, nu, *, strict=True):
     models = {}
     for variant, samples in by_series(rows).items():
-        points = matrix(samples)
-        if len(np.unique(points, axis=0)) < MIN_DISTINCT_REFERENCE:
-            continue
-        scaler = StandardScaler().fit(points)
-        scaled = scaler.transform(points)
-        estimator = OneClassSVM(gamma='scale', nu=nu).fit(scaled)
-        donors = NearestNeighbors(n_neighbors=3, algorithm='brute').fit(scaled)
-        models[variant] = Boundary([row['part_id'] for row in samples], scaler, estimator, donors)
-    if not models:
+        model = fit_variant(variant, samples, nu)
+        if model is not None:
+            models[variant] = model
+    if strict and not models:
         raise ValueError(f'至少一个夹体版型需要 {MIN_DISTINCT_REFERENCE} 条不同参考读数')
     return models

@@ -23,6 +23,8 @@ def read_rows(text, columns):
 
 
 def spreadsheet_cell(value):
+    if isinstance(value, (list, tuple, set)):
+        value = ', '.join(str(item) for item in value)
     if isinstance(value, str) and (re.match(r'\s*[=+\-@]', value) or value.startswith(('\t', '\r', '\n'))):
         return "'" + value
     return value

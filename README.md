@@ -26,6 +26,14 @@ curl -fsS http://127.0.0.1:19438/api/spec
 3. `POST /api/runs` 提交 `{"label":"周五复测单","dataset_id":1,"settings":{"nu":0.12,"reference_quantile":0.92}}`。
 4. `GET /api/runs/{id}` 检查优先复测、系列待查及记录区间。`POST /api/runs/{id}/review` 提交 `{"decision":"approved","note":"已确认同批复测安排"}`。
 5. 从 `/api/runs/{id}/export/badge_retest` 下载扣件、原始读数、复测口径及最近历史参照件。`series_calibration` 和 `calibration_parts` 可单独导出。
+6. 结果同时执行整批漂移筛查：每个版型先算全量，再逐个撤去一个 `reference` 批或 `calibration` 批，用余样重训/重定阈值。任一次有效测算严格越线即 `retest`；任一撤批导致参考不同读数不足 12 或校准件不足 10，则该版型待检件先转 `manual`。`badge_retest` 的 `batch_flags`/`flagged_batches` 标明较全量改判或导致缺样的批次，另有 `batch_sensitivity` 与 `batch_withdrawal` 审计表。
+
+## 读数更正、局部重算与签核版本
+
+- 更正单件读数：`PATCH /api/datasets/{dataset_id}/records/{part_id}`，请求体可直接给 `stroke_mm` 等字段，也可放在 `readings`/`values` 中；`POST /api/datasets/{dataset_id}/corrections` 可在 body 中带 `part_id`。整表更正使用 `PUT /api/datasets/{dataset_id}` 并提交 `{"csv":"…"}`。
+- 更正参照/校准读数后，未签核运行会自动排队，只重算读数指纹发生变化的版型；也可调用 `POST /api/runs/{run_id}/recompute`，body 可传 `{"variants":["SLIM"]}` 或 `{"all_variants":true}`。
+- 运行带 `version`、`job_token`、`basis_complete` 和 `stale`。旧 worker 晚完成时不会覆盖新版本；不同版型的局部结果会按当前读数指纹安全合并。签核时再次校验结果内的参照/校准指纹是否与台账一致，依据不齐全的旧版返回 409。
+- 签核会冻结当时的结果和各 CSV 原文到 reviews 快照。之后即使同运行触发新版重算或台账继续更正，已签核交接单的导出字节仍与签核时一致；已复核运行的更正重算会生成子运行，不改动原签核单。
 
 ## 模型与适用范围
 
